@@ -43,6 +43,19 @@ try {
     } finally { $FirstLock.Dispose() }
     $SecondLock = Open-CiBuildLock (Join-Path $Scratch 'build')
     $SecondLock.Dispose()
+
+    $RangeTrace = New-CiTrace (Join-Path $Scratch 'ranges') profile 'symbol-ranges'
+    $Source = Join-Path $Scratch 'symbols.c'
+    @'
+int first(void) { return 1; }
+int second(void) { return 2; }
+int helper(void) { return 3; }
+'@ | Set-Content -LiteralPath $Source
+    Invoke-CiCommand $RangeTrace cc @('-c',$Source,'-o',"$($RangeTrace.Directory)/native.vmlinux")
+    $Options = @(Get-CiQemuTraceOptions $RangeTrace native primary @('first','second') @('helper','optional'))
+    $Ranges = @(Get-Content -Raw -LiteralPath "$($RangeTrace.Directory)/primary-trace-ranges.json" | ConvertFrom-Json)
+    Assert-True ($Options -ccontains '-dfilter' -and ($Ranges.symbol -join ',') -ceq 'first,helper,second') 'Multiple linked symbols and optional helpers each need their own range'
+    Complete-CiTrace $RangeTrace $null
 } finally {
     Remove-Item -Recurse -Force -LiteralPath $Scratch
 }

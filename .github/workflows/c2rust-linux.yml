@@ -38,7 +38,7 @@ jobs:
     steps:
       - name: Check out the validation SHA
         id: checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Build and verify the shared release compiler
@@ -54,7 +54,7 @@ jobs:
           python3 .github/c2rust-ci/report-ci.py finalize compiler compiler "$env:CI_RESULTS/compiler" "$env:CI_RESULTS/compiler-receipt/result.json" --artifact $env:ARTIFACT
       - name: Upload compiler evidence
         if: always() && steps.checkout.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: evidence-compiler-${{ github.run_attempt }}
           path: |
@@ -65,7 +65,7 @@ jobs:
           if-no-files-found: error
       - name: Upload compiler receipt
         if: always() && steps.checkout.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: receipt-compiler-${{ github.run_attempt }}
           path: .c2rust-work/actions/compiler-receipt/result.json
@@ -73,7 +73,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - name: Upload the checked compiler bundle for Linux jobs
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: c2rust-compiler-${{ github.run_attempt }}
           path: .c2rust-work/actions/bundle/
@@ -97,11 +97,11 @@ jobs:
     steps:
       - name: Check out the validation SHA
         id: checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Download the checked compiler bundle
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.compiler.outputs.candidate }}
           path: .c2rust-work/actions/bundle/
@@ -115,7 +115,7 @@ jobs:
           python3 .github/c2rust-ci/report-ci.py finalize profile $env:SUITE "$env:CI_RESULTS/profile" "$env:CI_RESULTS/profile-receipt/result.json" --artifact $env:ARTIFACT
       - name: Upload profile evidence
         if: always() && steps.checkout.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.ARTIFACT }}
           path: .c2rust-work/actions/profile/
@@ -124,7 +124,7 @@ jobs:
           if-no-files-found: error
       - name: Upload profile receipt
         if: always() && steps.checkout.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: receipt-${{ matrix.suite }}-${{ github.run_attempt }}
           path: .c2rust-work/actions/profile-receipt/result.json
@@ -143,11 +143,11 @@ jobs:
       PROFILE_JOBS: ${{ needs.original-linux-tests.result }}
     steps:
       - name: Check out the validation SHA
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Download evidence receipts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           pattern: receipt-*
@@ -157,7 +157,7 @@ jobs:
           python3 .github/c2rust-ci/report-ci.py aggregate .github/c2rust-ci/profiles.json "$env:CI_RESULTS/receipts" "$env:CI_RESULTS/aggregate" --checkout $env:GITHUB_SHA --run-id $env:GITHUB_RUN_ID --compiler $env:COMPILER_JOB --profiles $env:PROFILE_JOBS
       - name: Upload aggregate result
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: evidence-matrix-${{ github.run_attempt }}
           path: .c2rust-work/actions/aggregate/

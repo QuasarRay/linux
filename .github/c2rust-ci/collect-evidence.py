@@ -201,6 +201,31 @@ def configuration_delta(requested, effective, output):
     ])
 
 
+def export_pin(root, pin, output):
+    git = ["git", "-C", root]
+    revision = str(pin)
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError(f"expected a Linux commit SHA, got {revision}")
+    difference = subprocess.check_output(git + [
+        "rev-list", "--objects", revision + "^{tree}", "^HEAD^{tree}",
+    ])
+    object_ids = [revision.encode("ascii")] + [line.split(b" ", 1)[0] for line in difference.splitlines()]
+    with output.open("wb") as stream:
+        subprocess.run(git + ["pack-objects", "--stdout"], input=b"\n".join(object_ids) + b"\n",
+                       stdout=stream, check=True)
+    print(f"Packed {len(object_ids)} Linux pin objects ({output.stat().st_size} bytes)")
+
+
+def import_pin(root, pin, pack):
+    git = ["git", "-C", root]
+    revision = str(pin)
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError(f"expected a Linux commit SHA, got {revision}")
+    with pack.open("rb") as stream:
+        subprocess.run(git + ["index-pack", "--stdin"], stdin=stream, check=True)
+    subprocess.run(git + ["cat-file", "-e", revision + "^{commit}"], check=True)
+
+
 def inventory(root, catalog_path, output):
     catalog = json.loads(catalog_path.read_text())
     ids = set()
@@ -257,6 +282,8 @@ def main():
         "cargo-artifacts": (cargo_artifacts, ("raw", "output")),
         "archive-input": (archive_input, ("saved_command", "member", "expected", "output")),
         "configuration-delta": (configuration_delta, ("requested", "effective", "output")),
+        "export-pin": (export_pin, ("root", "pin", "output")),
+        "import-pin": (import_pin, ("root", "pin", "pack")),
         "inventory": (inventory, ("root", "catalog_path", "output")),
     }
     for name, (_, arguments) in implementations.items():

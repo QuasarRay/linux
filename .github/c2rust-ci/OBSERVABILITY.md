@@ -1,6 +1,6 @@
 # CI evidence and replay
 
-The workflow builds one release C2Rust candidate and runs the harness regression tests before starting the Linux matrix. It resolves Rustup's current stable channel once and records the exact Rust release, rustc commit, Cargo and rustfmt versions. Linux jobs install that version and verify the shared C2Rust CLI, bindgen and bitfield proc macro by SHA-256. A checkout SHA or compiler mismatch fails before translation.
+The workflow builds one release C2Rust candidate and runs the harness regression tests before starting the Linux matrix. It resolves Rustup's current stable channel once and records the exact Rust release, rustc commit, Cargo and rustfmt versions. Linux jobs install that version and verify the shared C2Rust CLI, bindgen, bitfield proc macro and Linux pin pack by SHA-256. The pack carries the original commit and the Git objects missing from a job with only the shallow checkout. Each profile still compares its checkout to the original Linux tree before translation.
 
 The generated Cargo smoke project preserves the toolchain declaration emitted by C2Rust. CI checks the project with stable Rust, builds it with the fixture's bootstrap settings and links its original C caller to the Cargo-produced archive. `generated-toolchain.json` reports the emitted declaration, selected toolchain, strict stable check, build and caller results. The kernel and freestanding fixture steps use their documented bootstrap flags for unstable interfaces.
 

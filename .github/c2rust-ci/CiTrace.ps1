@@ -176,8 +176,8 @@ function Get-CiQemuTraceOptions($Trace, [string] $Variant, [string] $Tag, [strin
                 }
             }
     )
-    $Ranges = @($Ranges | Where-Object size -GT 0 | Sort-Object -Property symbol -CaseSensitive)
-    $Grouped = @($Ranges | Group-Object -Property symbol -CaseSensitive)
+    $Ranges = @($Ranges | Where-Object size -GT 0 | Sort-Object -Property { $_.symbol } -CaseSensitive)
+    $Grouped = @($Ranges | Group-Object -Property { $_.symbol } -CaseSensitive)
     $Unique = @($Grouped | Where-Object Count -EQ 1 | ForEach-Object { $_.Group[0] })
     Write-CiJson "$Directory/$Tag-trace-ranges.json" $Unique
     $Selected = @($Unique | ForEach-Object { $_.symbol })

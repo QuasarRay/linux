@@ -24,6 +24,7 @@ $Vendor = "$Root/vendor/c2rust"
 $Pin = '5c986616994475d0e5f56f22dfddd2fadcd2c07b'
 $TinyCborRepo = 'https://github.com/intel/tinycbor.git'
 $TinyCborPin = 'd393c16f3eb30d0c47e6f9d92db62272f0ec4dc7'
+$BundleFiles = @('c2rust-transpile','libc2rust_bitfields_derive.so','bindgen','linux-pin.pack')
 $Failure = $null
 $SavedEnvironment = @{}
 $CurrentEnvironment = @{
@@ -214,7 +215,21 @@ try {
         }
     }
     $PinExit = Invoke-CiCommand $Trace git @('cat-file','-e',"$Pin^{commit}") -Log "$Evidence/pin-probe.log" -AllowFailure
-    if ($PinExit -ne 0) { Run git @('fetch','--no-tags','--depth=1','origin',$Pin) "$Evidence/pin-fetch.log" }
+    if ($Task -eq 'Profile') {
+        $Candidate = Get-Content -Raw -LiteralPath "$Bundle/candidate.json" | ConvertFrom-Json -AsHashtable
+        if ($Candidate.schema -ne 1 -or $Candidate.checkout_sha -cne $Trace.Context.checkout_sha -or
+            $Candidate.pinned_linux -cne $Pin) {
+            throw 'The downloaded compiler bundle does not describe this checkout and Linux pin'
+        }
+        if ((Get-FileHash -LiteralPath "$Bundle/linux-pin.pack").Hash -cne $Candidate.files['linux-pin.pack']) {
+            throw 'Compiler bundle SHA-256 mismatch: linux-pin.pack'
+        }
+        if ($PinExit -ne 0) {
+            Run python3 @("$PSScriptRoot/collect-evidence.py",'import-pin',$Root,$Pin,"$Bundle/linux-pin.pack") "$Evidence/pin-import.log"
+        }
+    } elseif ($PinExit -ne 0) {
+        Run git @('fetch','--no-tags','--depth=1','origin',$Pin) "$Evidence/pin-fetch.log"
+    }
     Run git @('diff','--exit-code',$Pin,'HEAD','--','.',':!.github/c2rust-ci',
         ':!.github/workflows/c2rust-linux.yml',':!vendor/c2rust') "$Evidence/pin-diff.log"
     Run git @('diff','--exit-code','HEAD','--','vendor/c2rust') "$Evidence/vendor-diff.log"
@@ -271,8 +286,9 @@ try {
         Copy-Item -LiteralPath $Compiler -Destination "$Bundle/c2rust-transpile"
         Copy-Item -LiteralPath $Artifacts.bitfields_proc_macro -Destination "$Bundle/libc2rust_bitfields_derive.so"
         Copy-Item -LiteralPath "$Work/bindgen/bin/bindgen" -Destination "$Bundle/bindgen"
+        Run python3 @("$PSScriptRoot/collect-evidence.py",'export-pin',$Root,$Pin,"$Bundle/linux-pin.pack") "$Evidence/pin-export.log"
         $Files = [ordered]@{}
-        foreach ($File in @('c2rust-transpile','libc2rust_bitfields_derive.so','bindgen')) {
+        foreach ($File in $BundleFiles) {
             $Files[$File] = (Get-FileHash -LiteralPath "$Bundle/$File").Hash
         }
         $Candidate = [ordered]@{
@@ -289,10 +305,7 @@ try {
             [IO.File]::AppendAllLines($env:GITHUB_OUTPUT, [string[]]@("matrix=$Matrix","rust_version=$Version"))
         }
     } else {
-        $Candidate = Get-Content -Raw -LiteralPath "$Bundle/candidate.json" | ConvertFrom-Json -AsHashtable
-        if ($Candidate.schema -ne 1 -or $Candidate.checkout_sha -cne $Trace.Context.checkout_sha -or
-            $Candidate.vendor_tree -cne $VendorTree -or $Candidate.pinned_linux -cne $Pin -or
-            $Candidate.rust_version -cnotmatch '^\d+\.\d+\.\d+$') {
+        if ($Candidate.vendor_tree -cne $VendorTree -or $Candidate.rust_version -cnotmatch '^\d+\.\d+\.\d+$') {
             throw 'The downloaded compiler bundle does not describe this source checkout and stable toolchain'
         }
         $Version = Select-StableRust $Candidate.rust_version
@@ -302,7 +315,7 @@ try {
         Write-RunnerIdentity $Version
 
         Set-CiPhase $Trace 'compiler-bundle'
-        foreach ($File in @('c2rust-transpile','libc2rust_bitfields_derive.so','bindgen')) {
+        foreach ($File in $BundleFiles) {
             if ((Get-FileHash -LiteralPath "$Bundle/$File").Hash -cne $Candidate.files[$File]) {
                 throw "Compiler bundle SHA-256 mismatch: $File"
             }

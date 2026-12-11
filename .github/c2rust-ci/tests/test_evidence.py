@@ -112,6 +112,36 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stderr)
             self.assertEqual(json.loads((p / "selected.json").read_text())["bitfields_proc_macro"], str(paths[2]))
 
+    def test_shared_pin_pack_supplies_missing_git_metadata_offline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            p = Path(directory)
+            source, worker = p / "source", p / "worker"
+            source.mkdir()
+
+            def git(repo, *args):
+                return subprocess.check_output(["git", "-C", repo, *args], text=True, stderr=subprocess.PIPE).strip()
+
+            def commit(message):
+                git(source, "-c", "user.name=CI fixture", "-c", "user.email=ci@example.invalid", "commit", "-qm", message)
+
+            git(source, "init", "-q")
+            (source / "program.c").write_text("int reference(void) { return 1; }\n")
+            git(source, "add", "program.c")
+            commit("pinned source")
+            pin = git(source, "rev-parse", "HEAD")
+            (source / "coverage.json").write_text("{}\n")
+            git(source, "add", "coverage.json")
+            commit("add CI")
+            git(p, "clone", "--depth=1", source.as_uri(), str(worker))
+            with self.assertRaises(subprocess.CalledProcessError):
+                git(worker, "cat-file", "-e", pin + "^{commit}")
+            pack = p / "pin.pack"
+            export = self.run_evidence("export-pin", source, pin, pack)
+            self.assertEqual(export.returncode, 0, export.stderr)
+            restore = self.run_evidence("import-pin", worker, pin, pack)
+            self.assertEqual(restore.returncode, 0, restore.stderr)
+            self.assertEqual(git(worker, "diff", "--name-only", pin, "HEAD"), "coverage.json")
+
 
 if __name__ == "__main__":
     unittest.main()
