@@ -187,7 +187,7 @@ if ($BuildIdentity.bindgen_libclang_version -cne $Matches[1]) {
 }
 Write-CiJson "$Evidence/build-identity.json" $BuildIdentity
 Write-CiEvent $Trace 'build_identity' $BuildIdentity
-$KbuildTimestamp = Invoke-Checked git @('-C', $Root, 'show', '-s', '--format=%cI', $Pin)
+$KbuildTimestamp = Get-CiPinnedTimestamp $Trace $Root $Pin
 $Make = @('-C', $Root, "-j$Jobs", "O=$Build", 'ARCH=x86_64', 'SHELL=/bin/sh', "CC=$CC", 'LD=ld',
           "RUSTC=$Rustc", "BINDGEN=$Bindgen", 'KBUILD_BUILD_VERSION=1',
           "KBUILD_BUILD_TIMESTAMP=$KbuildTimestamp", 'KBUILD_BUILD_USER=c2rust-ci', 'KBUILD_BUILD_HOST=linux-validation')

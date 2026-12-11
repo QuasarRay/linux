@@ -210,3 +210,12 @@ function Write-CiSummary($Trace) {
         & python3 "$PSScriptRoot/report-ci.py" summary $Trace.Directory
     }
 }
+
+function Get-CiPinnedTimestamp($Trace, [string] $Root, [string] $Pin) {
+    $Committer = Invoke-CiCommand $Trace git @('-C',$Root,'cat-file','commit',$Pin) |
+        Select-String -CaseSensitive -Pattern '^committer .* ([0-9]+) [+-][0-9]{4}$' |
+        Select-Object -First 1
+    if (-not $Committer) { throw "Linux pin $Pin has no committer timestamp" }
+    $Epoch = [long]$Committer.Matches[0].Groups[1].Value
+    return [DateTimeOffset]::FromUnixTimeSeconds($Epoch).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+}
